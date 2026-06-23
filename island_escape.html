@@ -1,0 +1,942 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>🏝️ 무인도 탈출 — 서바이벌 테크</title>
+<style>
+/* =========================================================================
+   무인도 탈출 「서바이벌 테크」
+   - 단일 HTML 파일 / 외부 라이브러리·CDN 없음 / 오프라인 실행
+   - 협력 웹게임 (중학교 기술 수업용, 팔레오 변형)
+   ========================================================================= */
+
+/* ----------------------------- 디자인 토큰 ----------------------------- */
+:root{
+  --sand:#f3e7cf; --sand-deep:#e6d3ad;
+  --teal:#0fb8ad; --teal-deep:#0a8f88;
+  --jungle:#1f7a52; --jungle-deep:#13593a;
+  --sea:#1b6e8c; --ink:#1c2b2e; --ink-soft:#3c5054;
+  --danger:#e23c4e; --danger-deep:#b21f30;
+  --gold:#ffce4d; --mystic:#8a5cc2;
+  --paper:rgba(255,255,255,.72); --glass:rgba(255,255,255,.55); --glass-line:rgba(255,255,255,.65);
+  --shadow:0 18px 40px -18px rgba(12,40,40,.55);
+  --radius:22px; --radius-sm:14px;
+  --font:'Pretendard','Apple SD Gothic Neo','Noto Sans KR',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0;height:100%;}
+body{font-family:var(--font);color:var(--ink);overflow:hidden;
+  background:radial-gradient(120% 90% at 50% -10%, #8fe3d6 0%, #43b5b0 32%, #1b6e8c 70%, #0d3f57 100%);
+  user-select:none;-webkit-user-select:none;}
+
+/* 분위기 레이어 */
+.ambient{position:fixed;inset:0;overflow:hidden;z-index:0;pointer-events:none;}
+.ambient .sun{position:absolute;top:-120px;left:50%;transform:translateX(-50%);width:420px;height:420px;border-radius:50%;
+  background:radial-gradient(circle, rgba(255,236,179,.9), rgba(255,206,77,.25) 55%, transparent 70%);filter:blur(2px);animation:sunPulse 7s ease-in-out infinite;}
+@keyframes sunPulse{0%,100%{opacity:.85;}50%{opacity:1;transform:translateX(-50%) scale(1.05);}}
+.ambient .wave{position:absolute;left:-10%;right:-10%;height:46%;bottom:0;background:linear-gradient(180deg, transparent, rgba(8,55,75,.0) 0%, rgba(8,55,75,.35) 100%);}
+.ambient .wave::before,.ambient .wave::after{content:"";position:absolute;left:-50%;right:-50%;bottom:0;height:140px;
+  background:radial-gradient(60% 100% at 50% 100%, rgba(255,255,255,.16), transparent 70%);border-radius:50%;animation:waveMove 9s linear infinite;}
+.ambient .wave::after{animation-duration:13s;opacity:.6;bottom:18px;}
+@keyframes waveMove{0%{transform:translateX(0);}100%{transform:translateX(8%);}}
+.cloud{position:absolute;top:10%;height:60px;width:160px;background:rgba(255,255,255,.5);border-radius:60px;filter:blur(6px);animation:drift linear infinite;}
+.cloud.c1{top:8%;width:200px;animation-duration:48s;}
+.cloud.c2{top:22%;width:130px;opacity:.7;animation-duration:62s;}
+.cloud.c3{top:15%;width:100px;opacity:.55;animation-duration:80s;}
+@keyframes drift{0%{left:-25%;}100%{left:120%;}}
+
+/* 무대 */
+#stage{position:relative;z-index:1;height:100%;display:flex;align-items:center;justify-content:center;padding:14px;}
+.screen{display:none;width:100%;max-width:1180px;height:calc(100% - 8px);max-height:860px;}
+.screen.active{display:flex;flex-direction:column;animation:screenIn .5s cubic-bezier(.2,.9,.3,1.2);}
+@keyframes screenIn{from{opacity:0;transform:translateY(14px) scale(.985);}to{opacity:1;transform:none;}}
+
+/* 시작 화면 */
+#startScreen{align-items:center;justify-content:center;overflow:auto;}
+.start-card{background:var(--glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--glass-line);
+  border-radius:var(--radius);box-shadow:var(--shadow);padding:30px 28px;max-width:640px;width:100%;text-align:center;}
+.logo{font-size:60px;line-height:1;filter:drop-shadow(0 10px 14px rgba(0,0,0,.25));animation:bob 3.5s ease-in-out infinite;}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(-3deg);}50%{transform:translateY(-10px) rotate(3deg);}}
+.title{font-size:32px;font-weight:900;margin:8px 0 2px;letter-spacing:-1px;background:linear-gradient(90deg,#0a8f88,#1f7a52);-webkit-background-clip:text;background-clip:text;color:transparent;}
+.subtitle{font-size:14px;color:var(--ink-soft);margin:0 auto 14px;max-width:480px;line-height:1.5;font-weight:600;}
+.intro{background:var(--paper);border-radius:var(--radius-sm);padding:13px 15px;font-size:13px;color:var(--ink-soft);line-height:1.65;text-align:left;margin-bottom:12px;font-weight:500;}
+.intro b{color:var(--jungle-deep);} .intro .em{color:var(--danger-deep);font-weight:800;}
+.rules-mini{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;}
+.rule-chip{flex:1;min-width:130px;background:rgba(255,255,255,.5);border-radius:12px;padding:9px 10px;font-size:11.5px;font-weight:700;color:var(--ink-soft);line-height:1.45;text-align:left;}
+.rule-chip b{display:block;font-size:12.5px;color:var(--ink);margin-bottom:2px;}
+.diff-label{font-weight:800;font-size:13px;color:var(--ink-soft);margin-bottom:8px;text-align:left;}
+.diff-row{display:flex;gap:10px;margin-bottom:16px;}
+.diff-btn{flex:1;cursor:pointer;border:2px solid transparent;border-radius:var(--radius-sm);padding:11px 8px;background:var(--paper);transition:.18s;font-weight:800;color:var(--ink-soft);}
+.diff-btn small{display:block;font-weight:600;font-size:11px;margin-top:3px;opacity:.85;}
+.diff-btn:hover{transform:translateY(-2px);}
+.diff-btn.sel{border-color:var(--teal);background:#fff;color:var(--teal-deep);box-shadow:0 8px 20px -10px var(--teal);transform:translateY(-2px);}
+.cta{cursor:pointer;border:none;border-radius:var(--radius-sm);padding:15px;width:100%;font-size:17px;font-weight:900;color:#063;
+  background:linear-gradient(90deg,var(--gold),#ffb347);box-shadow:0 14px 26px -12px #e09b00;transition:.16s;letter-spacing:.5px;}
+.cta:hover{transform:translateY(-2px) scale(1.01);filter:brightness(1.05);}
+.cta:active{transform:translateY(1px) scale(.99);}
+
+/* HUD */
+#gameScreen{gap:10px;}
+.hud{background:var(--glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--glass-line);
+  border-radius:var(--radius);box-shadow:var(--shadow);padding:11px 13px;display:flex;flex-wrap:wrap;align-items:center;gap:9px;}
+.hud-day{display:flex;align-items:center;gap:8px;padding:5px 13px;background:#fff;border-radius:14px;box-shadow:var(--shadow);}
+.hud-day .dlabel{font-size:11px;font-weight:800;color:var(--ink-soft);}
+.hud-day .dval{font-size:24px;font-weight:900;color:var(--sea);line-height:1;}
+.hud-day .dmax{font-size:13px;font-weight:700;color:var(--ink-soft);}
+.upkeep-badge{display:flex;flex-direction:column;align-items:flex-start;background:rgba(255,255,255,.45);border-radius:11px;padding:4px 9px;font-size:10px;font-weight:700;color:var(--ink-soft);line-height:1.3;cursor:help;}
+.upkeep-badge b{font-size:11px;color:var(--danger-deep);}
+
+.res-group{display:flex;gap:5px;flex-wrap:wrap;}
+.res-chip{display:flex;flex-direction:column;align-items:center;gap:1px;background:var(--paper);border-radius:11px;padding:4px 8px;min-width:46px;cursor:help;transition:.15s;}
+.res-chip .ic{font-size:18px;line-height:1;}
+.res-chip .num{font-size:16px;font-weight:900;color:var(--ink);line-height:1;}
+.res-chip .nm{font-size:9px;font-weight:700;color:var(--ink-soft);}
+.res-chip.low .num{color:var(--danger);}
+
+.tool-group{display:flex;gap:5px;margin-left:auto;}
+.tool-slot{position:relative;width:40px;height:40px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:20px;
+  background:rgba(255,255,255,.35);border:1.5px dashed rgba(28,43,46,.25);filter:grayscale(1);opacity:.5;transition:.25s;cursor:help;}
+.tool-slot.owned{background:linear-gradient(135deg,#fff,#eafff7);border:1.5px solid var(--teal);filter:none;opacity:1;box-shadow:0 6px 14px -8px var(--teal);}
+.tool-slot .ttip{position:absolute;bottom:-7px;font-size:8px;font-weight:800;color:var(--teal-deep);background:#fff;padding:0 4px;border-radius:6px;opacity:0;transition:.2s;white-space:nowrap;}
+.tool-slot.owned .ttip{opacity:1;}
+
+.meters{display:flex;gap:12px;width:100%;}
+.meter{flex:1;background:var(--paper);border-radius:14px;padding:8px 12px;}
+.meter .mhead{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:800;color:var(--ink-soft);margin-bottom:6px;}
+.meter .mhead b{font-size:14px;}
+.parts-track{display:flex;gap:5px;}
+.seg{flex:1;height:14px;border-radius:6px;background:rgba(28,43,46,.12);transition:.3s;position:relative;overflow:hidden;}
+.seg.fill{background:linear-gradient(90deg,var(--teal),var(--jungle));box-shadow:0 0 10px var(--teal);}
+.seg.pop{animation:segPop .55s ease;}
+@keyframes segPop{0%{transform:scale(.5);}55%{transform:scale(1.25);}100%{transform:scale(1);}}
+.skull-track{display:flex;gap:5px;}
+.skull{font-size:20px;filter:grayscale(1);opacity:.32;transition:.3s;line-height:1;}
+.skull.on{filter:none;opacity:1;animation:skullIn .55s cubic-bezier(.2,1.4,.4,1);}
+@keyframes skullIn{0%{transform:scale(0) rotate(-40deg);}60%{transform:scale(1.4) rotate(10deg);}100%{transform:scale(1);}}
+
+/* 카드 영역 */
+.board{flex:1;background:var(--glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--glass-line);
+  border-radius:var(--radius);box-shadow:var(--shadow);padding:13px;display:flex;flex-direction:column;min-height:0;position:relative;overflow:hidden;}
+.board-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;}
+.board-head h2{margin:0;font-size:16px;font-weight:900;color:var(--ink);display:flex;align-items:center;gap:8px;}
+.phase-pill{font-size:11px;font-weight:800;color:#fff;background:linear-gradient(90deg,var(--sea),var(--jungle));padding:5px 12px;border-radius:20px;}
+.coop-hint{font-size:12px;font-weight:700;color:var(--ink-soft);background:var(--paper);padding:7px 12px;border-radius:12px;margin:6px 0 9px;display:flex;align-items:center;gap:8px;}
+.coop-hint .q{font-size:16px;}
+
+.cards{flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:11px;min-height:0;}
+.gcard{position:relative;border-radius:18px;padding:13px 11px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;cursor:pointer;
+  color:#fff;box-shadow:var(--shadow);overflow:hidden;transition:transform .16s,box-shadow .16s,filter .16s;animation:dealIn .5s cubic-bezier(.2,.9,.3,1.25) backwards;}
+.gcard:hover{transform:translateY(-6px) scale(1.02);box-shadow:0 26px 44px -18px rgba(0,0,0,.5);}
+.gcard:active{transform:translateY(-2px) scale(.99);}
+@keyframes dealIn{from{opacity:0;transform:translateY(40px) rotateX(45deg) scale(.85);}to{opacity:1;transform:none;}}
+.gcard .ctype{font-size:11px;font-weight:800;letter-spacing:1px;opacity:.95;}
+.gcard .cic{font-size:50px;line-height:1;margin:6px 0;filter:drop-shadow(0 8px 10px rgba(0,0,0,.3));}
+.gcard .cname{font-size:17px;font-weight:900;}
+.gcard .cdesc{font-size:11.5px;font-weight:600;opacity:.95;margin-top:5px;line-height:1.4;}
+.gcard .ctag{margin-top:auto;font-size:10.5px;font-weight:700;background:rgba(0,0,0,.18);padding:4px 9px;border-radius:10px;}
+.gcard .shine{position:absolute;top:-60%;left:-30%;width:60%;height:220%;transform:rotate(20deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);animation:shine 3.5s ease-in-out infinite;}
+@keyframes shine{0%{left:-40%;}55%,100%{left:130%;}}
+.gcard.resource{background:linear-gradient(160deg,#2fa56f,#15633f);}
+.gcard.crisis{background:linear-gradient(160deg,#e2683c,#b21f30);}
+.gcard.build{background:linear-gradient(160deg,#4a7ec2,#2b4f8c);}
+.gcard.encounter{background:linear-gradient(160deg,#9a6cd6,#5a2f9c);}
+.gcard.done{pointer-events:none;animation:cardOut .5s ease forwards;}
+@keyframes cardOut{to{opacity:0;transform:translateY(-30px) scale(.6) rotate(8deg);filter:blur(2px);}}
+
+.next-bar{margin-top:11px;display:flex;justify-content:center;}
+.next-btn{cursor:pointer;border:none;border-radius:14px;padding:12px 32px;font-size:15px;font-weight:900;color:#063;
+  background:linear-gradient(90deg,var(--gold),#ffb347);box-shadow:0 12px 24px -12px #e09b00;transition:.16s;opacity:0;transform:translateY(10px);pointer-events:none;}
+.next-btn.show{opacity:1;transform:none;pointer-events:auto;animation:nextPulse 1.6s ease-in-out infinite;}
+.next-btn:hover{filter:brightness(1.05);transform:translateY(-2px) scale(1.02);}
+@keyframes nextPulse{0%,100%{box-shadow:0 12px 24px -12px #e09b00;}50%{box-shadow:0 12px 30px -8px #ffb347;}}
+
+/* 로그 */
+.log-wrap{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--glass-line);border-radius:18px;box-shadow:var(--shadow);padding:7px 14px;height:76px;display:flex;flex-direction:column;}
+.log-wrap h3{margin:0;font-size:11px;font-weight:800;color:var(--ink-soft);display:flex;align-items:center;gap:6px;}
+.log{flex:1;overflow-y:auto;margin-top:3px;display:flex;flex-direction:column;gap:3px;scrollbar-width:thin;}
+.log .entry{font-size:12.5px;font-weight:600;color:var(--ink);line-height:1.4;animation:logIn .35s ease;}
+.log .entry.good{color:var(--jungle-deep);} .log .entry.bad{color:var(--danger-deep);} .log .entry.warn{color:#a86a00;} .log .entry.mystic{color:#6a3fb0;}
+@keyframes logIn{from{opacity:0;transform:translateX(-8px);}to{opacity:1;}}
+
+/* 결과 화면 */
+#resultScreen{align-items:center;justify-content:center;}
+.result-card{background:var(--glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--glass-line);border-radius:var(--radius);box-shadow:var(--shadow);padding:34px 30px;max-width:560px;width:100%;text-align:center;}
+.result-emoji{font-size:78px;line-height:1;animation:resultPop .7s cubic-bezier(.2,1.5,.4,1);}
+@keyframes resultPop{0%{transform:scale(0) rotate(-20deg);}60%{transform:scale(1.25);}100%{transform:scale(1);}}
+.result-title{font-size:32px;font-weight:900;margin:8px 0;}
+.result-title.win{color:var(--jungle-deep);} .result-title.lose{color:var(--danger-deep);}
+.result-msg{font-size:15px;font-weight:600;color:var(--ink-soft);line-height:1.6;margin-bottom:16px;}
+.result-stats{display:flex;gap:10px;justify-content:center;margin-bottom:16px;flex-wrap:wrap;}
+.rstat{background:var(--paper);border-radius:14px;padding:11px 16px;min-width:84px;}
+.rstat .rv{font-size:22px;font-weight:900;color:var(--sea);}
+.rstat .rl{font-size:11px;font-weight:700;color:var(--ink-soft);}
+.lesson{background:rgba(255,255,255,.55);border-left:4px solid var(--jungle);border-radius:10px;padding:11px 14px;font-size:12.5px;font-weight:600;color:var(--ink-soft);line-height:1.6;text-align:left;margin-bottom:16px;}
+
+/* 모달 */
+.modal-bg{position:fixed;inset:0;z-index:30;background:rgba(8,30,35,.55);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;padding:16px;}
+.modal-bg.show{display:flex;animation:fadeIn .25s ease;}
+@keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
+.modal{background:#fff;border-radius:var(--radius);box-shadow:0 30px 60px -20px rgba(0,0,0,.6);padding:22px;max-width:470px;width:100%;text-align:center;animation:modalIn .4s cubic-bezier(.2,1.2,.4,1);max-height:92vh;overflow:auto;}
+@keyframes modalIn{from{opacity:0;transform:translateY(20px) scale(.95);}to{opacity:1;transform:none;}}
+.modal .mic{font-size:46px;line-height:1;}
+.modal h3{margin:7px 0 4px;font-size:21px;font-weight:900;}
+.modal p{margin:0 0 14px;font-size:13.5px;font-weight:600;color:var(--ink-soft);line-height:1.5;}
+.choices{display:flex;flex-direction:column;gap:8px;}
+.choice{cursor:pointer;border:2px solid #e6ece9;border-radius:var(--radius-sm);padding:12px 15px;background:#fff;transition:.15s;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;font-weight:800;font-size:15px;color:var(--ink);}
+.choice:hover:not(:disabled){border-color:var(--teal);background:#f4fffb;transform:translateY(-2px);}
+.choice:active:not(:disabled){transform:translateY(0);}
+.choice:disabled{opacity:.42;cursor:not-allowed;}
+.choice .cside{font-size:12px;font-weight:800;color:var(--ink-soft);white-space:nowrap;}
+.choice .lic{font-size:22px;} .choice .ltxt{flex:1;}
+.choice .ltxt small{display:block;font-size:11px;font-weight:600;color:var(--ink-soft);margin-top:2px;}
+.choice.danger{border-color:#f4cdd2;} .choice.danger:hover:not(:disabled){border-color:var(--danger);background:#fff5f6;}
+.choice.go{border-color:#d9c8f0;} .choice.go:hover:not(:disabled){border-color:var(--mystic);background:#faf6ff;}
+
+/* 비네트 / 흔들림 */
+#vignette{position:fixed;inset:0;z-index:20;pointer-events:none;box-shadow:inset 0 0 160px 30px rgba(226,60,78,0);transition:box-shadow .5s;}
+.shake{animation:shake .42s cubic-bezier(.36,.07,.19,.97);}
+@keyframes shake{10%,90%{transform:translate(-2px,1px);}20%,80%{transform:translate(4px,-2px);}30%,50%,70%{transform:translate(-7px,2px);}40%,60%{transform:translate(7px,-1px);}}
+.flash-red{animation:flashRed .4s ease;}
+@keyframes flashRed{0%{box-shadow:inset 0 0 0 0 rgba(226,60,78,0);}30%{box-shadow:inset 0 0 200px 60px rgba(226,60,78,.55);}100%{box-shadow:inset 0 0 0 0 rgba(226,60,78,0);}}
+.float-txt{position:fixed;z-index:40;font-weight:900;font-size:23px;pointer-events:none;text-shadow:0 2px 6px rgba(0,0,0,.35);animation:floatUp 1s ease-out forwards;}
+@keyframes floatUp{0%{opacity:0;transform:translate(-50%,0) scale(.6);}15%{opacity:1;transform:translate(-50%,-14px) scale(1.15);}100%{opacity:0;transform:translate(-50%,-72px) scale(1);}}
+.particle{position:fixed;z-index:38;pointer-events:none;border-radius:50%;}
+.bump{animation:bump .4s cubic-bezier(.2,1.6,.4,1);}
+@keyframes bump{0%{transform:scale(1);}45%{transform:scale(1.55);}100%{transform:scale(1);}}
+.log::-webkit-scrollbar{width:5px;} .log::-webkit-scrollbar-thumb{background:rgba(28,43,46,.25);border-radius:4px;}
+
+@media (max-width:820px){
+  .cards{grid-template-columns:repeat(2,1fr);}
+  .hud{flex-direction:column;align-items:stretch;}
+  .tool-group{margin-left:0;justify-content:center;} .res-group{justify-content:center;}
+  .gcard .cic{font-size:40px;} .screen{max-height:none;height:100%;}
+}
+@media (max-height:700px){ .gcard .cic{font-size:36px;margin:3px 0;} .log-wrap{height:62px;} }
+</style>
+</head>
+<body>
+
+<div class="ambient">
+  <div class="sun"></div><div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div><div class="wave"></div>
+</div>
+<div id="vignette"></div>
+
+<div id="stage">
+
+  <!-- ============================ 시작 화면 ============================ -->
+  <section id="startScreen" class="screen active">
+    <div class="start-card">
+      <div class="logo">🏝️</div>
+      <h1 class="title">무인도 탈출</h1>
+      <p class="subtitle">서바이벌 테크 — 4명이 협력해 험난한 무인도에서 살아남아라!</p>
+      <div class="intro">
+        매일 밤 펼쳐지는 <b>4장의 카드</b>를 모둠이 함께 의논해 처리합니다. 자원을 모아 <b>도구</b>를 만들고 위기를 막으며 <b>탈출선 부품 6개</b>를 완성하면 승리!
+        하지만 위기·굶주림·갈증에 대응 못 하면 <span class="em">💀 위험</span>이 쌓이고, 가득 차면 모두 탈출 실패…
+        <b>협력만이 살길이다.</b>
+      </div>
+      <div class="rules-mini">
+        <div class="rule-chip"><b>🍖💧 매일 소모</b>밤마다 식량 1·물 1을 먹어야 함. 없으면 💀! (정수기가 있으면 물은 자급)</div>
+        <div class="rule-chip"><b>🧩 정확한 재료</b>도구·부품마다 필요한 자원 <u>종류</u>가 다름. 종류를 맞춰 모아야 함</div>
+        <div class="rule-chip"><b>🎲 무인도의 상황</b>탐험 카드는 도전/포기 선택! 결과는 행운일 수도, 재앙일 수도…</div>
+      </div>
+      <div class="diff-label">난이도를 골라주세요 (이전보다 훨씬 빡빡해졌어요!)</div>
+      <div class="diff-row" id="diffRow">
+        <button class="diff-btn" data-diff="easy">쉬움<small>13일 · 💀6 · 🚢5</small></button>
+        <button class="diff-btn sel" data-diff="normal">보통<small>12일 · 💀5 · 🚢6</small></button>
+        <button class="diff-btn" data-diff="hard">어려움<small>12일 · 💀4 · 🚢6</small></button>
+      </div>
+      <button class="cta" id="startBtn">🚀 모험 시작하기</button>
+    </div>
+  </section>
+
+  <!-- ============================ 게임 화면 ============================ -->
+  <section id="gameScreen" class="screen">
+    <div class="hud" id="hud">
+      <div class="hud-day">
+        <div>
+          <div class="dlabel">📅 날짜</div>
+          <div><span class="dval" id="dayVal">1</span><span class="dmax" id="dayMax"> / 12</span></div>
+        </div>
+      </div>
+      <div class="upkeep-badge" id="upkeepBadge" title="매일 밤이 지날 때마다 식량 1, 물 1을 소비합니다. 부족하면 💀 위험이 늘어요!">
+        <span>🌙 밤 소모</span><b id="upkeepText">🍖1 · 💧1</b>
+      </div>
+      <div class="res-group" id="resGroup"></div>
+      <div class="tool-group" id="toolGroup"></div>
+      <div class="meters">
+        <div class="meter">
+          <div class="mhead"><span>🚢 탈출선 부품</span><b id="partLabel">0 / 6</b></div>
+          <div class="parts-track" id="partsTrack"></div>
+        </div>
+        <div class="meter">
+          <div class="mhead"><span>💀 위험</span><b id="skullLabel">0 / 6</b></div>
+          <div class="skull-track" id="skullTrack"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="board" id="board">
+      <div class="board-head">
+        <h2>🌙 <span id="dayTitle">1일차</span> — 오늘의 카드</h2>
+        <span class="phase-pill" id="phasePill">처리할 카드: 4</span>
+      </div>
+      <div class="coop-hint"><span class="q">💬</span><span id="coopHint">어떤 순서로 처리할까요? 모둠이 의논해 카드를 골라 누르세요!</span></div>
+      <div class="cards" id="cards"></div>
+      <div class="next-bar"><button class="next-btn" id="nextBtn">🌅 다음 날로 →</button></div>
+    </div>
+
+    <div class="log-wrap">
+      <h3>📜 생존 일지</h3>
+      <div class="log" id="log"></div>
+    </div>
+  </section>
+
+  <!-- ============================ 결과 화면 ============================ -->
+  <section id="resultScreen" class="screen">
+    <div class="result-card">
+      <div class="result-emoji" id="resultEmoji">🎉</div>
+      <h2 class="result-title" id="resultTitle"></h2>
+      <p class="result-msg" id="resultMsg"></p>
+      <div class="result-stats" id="resultStats"></div>
+      <div class="lesson" id="lessonBox"></div>
+      <button class="cta" id="retryBtn">🔄 다시 도전하기</button>
+    </div>
+  </section>
+
+</div>
+
+<script>
+/* =========================================================================
+   ▣ 데이터 영역 (교사 수정 가능)
+   ========================================================================= */
+
+// 자원 5종 — 식량·물은 매일 소비됨
+const RESOURCES = {
+  wood:  { name:'나무', icon:'🪵', use:'대피소·약초·탈출선 뼈대' },
+  stone: { name:'돌',   icon:'🪨', use:'무기 제작' },
+  metal: { name:'금속', icon:'⚙️', use:'정수기·탈출선 정밀 부품' },
+  food:  { name:'식량', icon:'🍖', use:'매일 1개 소비(굶으면 💀)' },
+  water: { name:'물',   icon:'💧', use:'매일 1개 소비(정수기 있으면 자급)' },
+};
+// 자원 카드 출현 가중치 (식량·물을 조금 더 자주 — 매일 소비되므로)
+const RES_WEIGHT = { wood:1.5, stone:1.0, metal:1.3, food:2.0, water:1.5 };
+
+// 도구 4종 — 위기 방어 + 기술 학습. 도구마다 필요한 자원 종류가 다름!
+const TOOLS = {
+  weapon:   { name:'무기',   icon:'🗡️', blocks:'beast',   cost:{stone:2},        tech:'도구 제작 기술', line:'사냥과 방어를 위한 무기 — 인류 최초의 기술이에요.' },
+  shelter:  { name:'대피소', icon:'🏕️', blocks:'storm',   cost:{wood:2},         tech:'건설 기술',     line:'비바람을 막는 대피소 — 건축 기술의 시작이에요.' },
+  herb:     { name:'약초',   icon:'🌿', blocks:'disease', cost:{food:1,wood:1},  tech:'생명·의료 기술', line:'질병을 치료하는 약초 — 의료 기술의 뿌리예요.' },
+  purifier: { name:'정수기', icon:'💧', blocks:'thirst',  cost:{metal:2},        tech:'환경·정수 기술', line:'깨끗한 물을 만드는 정수기 — 이제 매일 물 걱정 끝!' },
+};
+// 탈출선 부품 1개당 필요 자원
+const PART_COST = { wood:1, metal:1 };
+// 위기 임시 대응 비용(자원 종류 무관). 도구로 막지 못할 때 급히 소비하는 자원 양 — 클수록 패널티가 큼
+const CRISIS_TEMP = 3;
+// 매일 밤 소비량
+const UPKEEP = { food:1, water:1 };
+
+// 위기 4종 ↔ 막는 도구
+const CRISES = {
+  beast:   { name:'맹수 출현', icon:'🐯', tool:'weapon'   },
+  storm:   { name:'폭풍',      icon:'🌪️', tool:'shelter'  },
+  disease: { name:'질병',      icon:'🤒', tool:'herb'     },
+  thirst:  { name:'갈증',      icon:'🏜️', tool:'purifier' },
+};
+
+// 카드 덱 비율 — 위기 카드 비중을 높여 난이도 상향(자원은 그만큼 줄어듦)
+const DECK_RATIO = { resource:44, crisis:24, build:22, encounter:10 };
+
+// 난이도 (이전보다 대폭 상향)
+const DIFFICULTY = {
+  easy:   { days:13, skullMax:6, partGoal:5, label:'쉬움' },
+  normal: { days:12, skullMax:5, partGoal:6, label:'보통' },
+  hard:   { days:12, skullMax:4, partGoal:6, label:'어려움' },
+};
+
+/* ----- 랜덤 인카운터(무인도의 상황) ----- 도전/포기. 도전 시 행운 또는 재앙! */
+const ENCOUNTERS = [
+  { icon:'🕳️', name:'어두운 동굴', desc:'깊은 동굴에서 무언가 반짝인다. 들어가 볼까?', risk:'광물 발견? 아니면 박쥐떼?',
+    outcomes:[
+      {w:3, good:true,  text:'광맥 발견! ⚙️금속·🪨돌을 잔뜩 캤다.', eff:{res:{metal:3,stone:2}}},
+      {w:2, good:true,  text:'반짝이는 금속 덩어리를 주웠다!',        eff:{res:{metal:4}}},
+      {w:2, good:false, text:'박쥐떼의 병균에 감염됐다…',            eff:{skull:1}},
+      {w:2, good:false, text:'어둠 속에서 길을 잃고 짐을 떨궜다.',    eff:{loseAny:2}},
+    ]},
+  { icon:'🚢', name:'난파선 잔해', desc:'해변에 떠밀려 온 낡은 배. 뒤져볼까?', risk:'보급품? 아니면 부상?',
+    outcomes:[
+      {w:3, good:true,  text:'부품 재료를 회수했다! 🪵나무·⚙️금속 획득.', eff:{res:{wood:2,metal:2}}},
+      {w:2, good:true,  text:'통조림 식량 상자를 발견했다!',             eff:{res:{food:4}}},
+      {w:2, good:false, text:'녹슨 철판에 베여 보급품을 잃었다.',        eff:{loseAny:2}},
+      {w:2, good:false, text:'갑자기 큰 파도가 덮쳤다!',                eff:{skull:1}},
+    ]},
+  { icon:'🍎', name:'낯선 열매 덤불', desc:'처음 보는 빨간 열매가 주렁주렁. 먹어볼까?', risk:'영양 만점? 아니면 독?',
+    outcomes:[
+      {w:3, good:true,  text:'달콤하고 영양 가득! 🍖식량을 확보했다.', eff:{res:{food:4}}},
+      {w:2, good:true,  text:'약효 있는 잎도 함께 발견! 🌿약초를 얻었다.', eff:{tool:'herb'}},
+      {w:3, good:false, text:'독성 열매였다… 모두 배탈이 났다.',       eff:{skull:1}},
+    ]},
+  { icon:'🎣', name:'깊은 바다 낚시', desc:'먼바다로 나가면 큰 물고기가 있을지도. 노를 저을까?', risk:'대물? 아니면 상어?',
+    outcomes:[
+      {w:3, good:true,  text:'대물 낚시 성공! 🍖식량을 잔뜩 잡았다.',  eff:{res:{food:5}}},
+      {w:2, good:true,  text:'맑은 샘물이 솟는 바위를 발견했다! 💧물 확보.', eff:{res:{water:4}}},
+      {w:2, good:false, text:'온종일 허탕… 체력만 소모했다.',          eff:{loseAny:2}},
+      {w:2, good:false, text:'상어가 나타났다! 겨우 도망쳤다.',         eff:{skull:1}},
+    ]},
+  { icon:'🗺️', name:'섬 깊은 곳 탐험', desc:'아무도 가보지 않은 정글 안쪽. 모험을 떠날까?', risk:'유적의 보물? 아니면 맹수?',
+    outcomes:[
+      {w:2, good:true,  text:'고대인이 남긴 도구를 발견했다!',          eff:{tool:'random'}},
+      {w:3, good:true,  text:'자원의 보고! 🪵나무·🪨돌을 가득 모았다.', eff:{res:{wood:3,stone:2}}},
+      {w:2, good:false, text:'늪에 빠져 짐을 잃었다.',                  eff:{loseAny:3}},
+      {w:2, good:false, text:'맹수의 영역을 건드렸다!',                eff:{skull:1}},
+    ]},
+  { icon:'📦', name:'표류한 화물상자', desc:'파도에 떠밀려 온 봉인된 상자. 열어볼까?', risk:'잭팟? 아니면 함정?',
+    outcomes:[
+      {w:3, good:true,  text:'대박! 온갖 보급품이 쏟아졌다.',          eff:{res:{wood:2,metal:2,food:2}}},
+      {w:2, good:true,  text:'공구 세트 발견! ⚙️금속을 챙겼다.',       eff:{res:{metal:3}}},
+      {w:2, good:false, text:'텅 빈 상자였다… 허무하다.',             eff:{}},
+      {w:2, good:false, text:'부비트랩이었다! 모두 놀라 다쳤다.',      eff:{skull:1}},
+    ]},
+  { icon:'🔥', name:'봉화 올리기', desc:'높은 언덕에서 큰 불을 피우면 구조될지도. 시도할까?', risk:'구조 신호? 아니면 맹수 유인?',
+    outcomes:[
+      {w:2, good:true,  text:'지나던 배의 부품이 떠내려왔다! 🚢부품 +1', eff:{part:1}},
+      {w:3, good:true,  text:'연기가 동물을 쫓아 사냥에 성공! 🍖식량 확보.', eff:{res:{food:3}}},
+      {w:3, good:false, text:'연기 냄새에 맹수가 몰려왔다!',          eff:{skull:1}},
+      {w:2, good:false, text:'불씨가 번져 모아둔 🪵나무가 탔다.',     eff:{res:{wood:-2}}},
+    ]},
+  { icon:'⛲', name:'산속 옹달샘', desc:'산을 오르면 맑은 샘이 있다는 소문. 올라가 볼까?', risk:'식수 확보? 아니면 낙상?',
+    outcomes:[
+      {w:3, good:true,  text:'맑은 물을 가득 길어왔다! 💧물 확보.',    eff:{res:{water:5}}},
+      {w:2, good:true,  text:'샘가에서 물고기까지! 💧물·🍖식량 획득.', eff:{res:{water:3,food:2}}},
+      {w:3, good:false, text:'바위에서 미끄러져 크게 다쳤다.',        eff:{skull:1}},
+    ]},
+];
+
+/* =========================================================================
+   ▣ 게임 상태
+   ========================================================================= */
+let S = null;
+let selectedDiff = 'normal';
+
+function freshState(diff){
+  const cfg = DIFFICULTY[diff];
+  return {
+    diff, cfg, day:1,
+    res:{ wood:0, stone:0, metal:0, food:0, water:0 },
+    tools:{ weapon:false, shelter:false, herb:false, purifier:false },
+    parts:0, skulls:0, pile:[], today:[], over:false,
+    blocked:0, encChallenged:0, builtTools:0,
+  };
+}
+
+/* =========================================================================
+   ▣ 사운드 엔진 (WebAudio · 외부 파일 없음)
+   ========================================================================= */
+let AC = null;
+function audio(){ if(!AC){ try{ AC = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } return AC; }
+function tone(freq, dur, type='sine', vol=0.18, delay=0, slideTo=null){
+  const ac = audio(); if(!ac) return;
+  const t0 = ac.currentTime + delay;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t0);
+  if(slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0+dur);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol, t0+0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0+dur);
+  o.connect(g).connect(ac.destination); o.start(t0); o.stop(t0+dur+0.02);
+}
+function noise(dur, vol=0.3, delay=0){
+  const ac = audio(); if(!ac) return;
+  const t0 = ac.currentTime + delay;
+  const buf = ac.createBuffer(1, ac.sampleRate*dur, ac.sampleRate);
+  const d = buf.getChannelData(0);
+  for(let i=0;i<d.length;i++) d[i] = (Math.random()*2-1)*Math.pow(1-i/d.length,2);
+  const src = ac.createBufferSource(); src.buffer = buf;
+  const g = ac.createGain(); g.gain.value = vol;
+  const f = ac.createBiquadFilter(); f.type='lowpass'; f.frequency.value=1800;
+  src.connect(f).connect(g).connect(ac.destination); src.start(t0);
+}
+const SFX = {
+  click(){ tone(520,0.06,'triangle',0.12); },
+  res(){ tone(660,0.09,'triangle',0.15); tone(990,0.12,'sine',0.12,0.05); },
+  craft(){ tone(523,0.1,'triangle',0.16); tone(659,0.1,'triangle',0.16,0.08); tone(784,0.18,'triangle',0.18,0.16); },
+  part(){ tone(523,0.1,'square',0.14); tone(784,0.1,'square',0.14,0.08); tone(1046,0.25,'triangle',0.18,0.16); },
+  block(){ tone(300,0.08,'sawtooth',0.12,0,520); tone(720,0.14,'triangle',0.14,0.06); },
+  hit(){ noise(0.35,0.4); tone(120,0.3,'sawtooth',0.22,0,55); },
+  skull(){ noise(0.5,0.45); tone(90,0.5,'sawtooth',0.25,0,45); tone(70,0.6,'sine',0.2,0.1); },
+  good(){ tone(587,0.1,'triangle',0.15); tone(880,0.16,'sine',0.14,0.08); },
+  day(){ tone(440,0.12,'sine',0.12); tone(587,0.16,'sine',0.12,0.1); },
+  dice(){ tone(700,0.05,'square',0.1); tone(560,0.05,'square',0.1,0.06); tone(840,0.06,'square',0.1,0.12); },
+  win(){ [523,659,784,1046,1318].forEach((f,i)=>tone(f,0.3,'triangle',0.18,i*0.12)); },
+  lose(){ [440,392,330,262,196].forEach((f,i)=>tone(f,0.35,'sawtooth',0.16,i*0.13,f*0.6)); },
+};
+
+/* =========================================================================
+   ▣ 헬퍼 & 화면 전환
+   ========================================================================= */
+const $ = id => document.getElementById(id);
+function show(screenId){ document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active')); $(screenId).classList.add('active'); }
+function randKey(obj){ const ks = Object.keys(obj); return ks[Math.floor(Math.random()*ks.length)]; }
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function weightedPick(weights){ let t=0; for(const k in weights) t+=weights[k]; let r=Math.random()*t; for(const k in weights){ r-=weights[k]; if(r<=0) return k; } return Object.keys(weights)[0]; }
+function pickOutcome(list){ let t=0; list.forEach(o=>t+=o.w); let r=Math.random()*t; for(const o of list){ r-=o.w; if(r<=0) return o; } return list[0]; }
+
+/* =========================================================================
+   ▣ 덱 생성 & 카드 뽑기
+   ========================================================================= */
+function buildPile(){
+  const pile = []; const block = 50; const counts = {};
+  for(const k in DECK_RATIO) counts[k] = Math.round(block*DECK_RATIO[k]/100);
+  for(let i=0;i<counts.resource;i++) pile.push(makeResourceCard());
+  for(let i=0;i<counts.crisis;i++)   pile.push({ type:'crisis', crisis:randKey(CRISES) });
+  for(let i=0;i<counts.build;i++)    pile.push({ type:'build' });
+  for(let i=0;i<counts.encounter;i++) pile.push({ type:'encounter' });
+  return shuffle(pile);
+}
+function makeResourceCard(){
+  const res = weightedPick(RES_WEIGHT);
+  const amount = 2 + Math.floor(Math.random()*3); // 2~4개
+  return { type:'resource', res, amount };
+}
+function drawToday(){
+  if(S.pile.length < 4) S.pile = S.pile.concat(buildPile());
+  S.today = [];
+  for(let i=0;i<4;i++){
+    const c = S.pile.shift();
+    if(c.type==='encounter') c.enc = ENCOUNTERS[Math.floor(Math.random()*ENCOUNTERS.length)];
+    c.done = false; c.id = 'c'+Date.now()+'_'+i+'_'+Math.floor(Math.random()*999);
+    S.today.push(c);
+  }
+}
+
+/* =========================================================================
+   ▣ 렌더링
+   ========================================================================= */
+function renderAll(){ renderHUD(); renderCards(); }
+
+function renderHUD(){
+  $('dayVal').textContent = S.day;
+  $('dayMax').textContent = ' / ' + S.cfg.days;
+  $('dayTitle').textContent = S.day + '일차';
+  $('upkeepText').innerHTML = S.tools.purifier ? '🍖1 · 💧자급' : '🍖1 · 💧1';
+
+  $('resGroup').innerHTML = Object.keys(RESOURCES).map(k=>{
+    const r = RESOURCES[k];
+    const low = (k==='food'||k==='water') && S.res[k]<=1;
+    return `<div class="res-chip ${low?'low':''}" id="res_${k}" title="${r.name}: ${r.use}">
+      <span class="ic">${r.icon}</span><span class="num" id="resnum_${k}">${S.res[k]}</span><span class="nm">${r.name}</span></div>`;
+  }).join('');
+
+  $('toolGroup').innerHTML = Object.keys(TOOLS).map(k=>{
+    const t = TOOLS[k];
+    return `<div class="tool-slot ${S.tools[k]?'owned':''}" id="tool_${k}" title="${t.name} — ${t.tech} (재료: ${costLabel(t.cost)})">
+      ${t.icon}<span class="ttip">${t.name}</span></div>`;
+  }).join('');
+
+  $('partLabel').textContent = `${S.parts} / ${S.cfg.partGoal}`;
+  $('partsTrack').innerHTML = Array.from({length:S.cfg.partGoal},(_,i)=>`<div class="seg ${i<S.parts?'fill':''}" id="seg_${i}"></div>`).join('');
+
+  $('skullLabel').textContent = `${S.skulls} / ${S.cfg.skullMax}`;
+  $('skullTrack').innerHTML = Array.from({length:S.cfg.skullMax},(_,i)=>`<span class="skull ${i<S.skulls?'on':''}">💀</span>`).join('');
+
+  const dr = S.skulls / S.cfg.skullMax;
+  $('vignette').style.boxShadow = `inset 0 0 ${60+dr*120}px ${10+dr*40}px rgba(226,60,78,${dr*0.5})`;
+}
+
+function costLabel(cost){ return Object.keys(cost).map(k=>RESOURCES[k].icon+RESOURCES[k].name+'×'+cost[k]).join(' + '); }
+
+function renderCards(){
+  const wrap = $('cards'); wrap.innerHTML = '';
+  S.today.forEach((c,i)=>{
+    const el = document.createElement('div');
+    el.className = 'gcard ' + c.type + (c.done?' done':'');
+    el.id = c.id; el.style.animationDelay = (i*0.09)+'s';
+    el.innerHTML = cardInner(c);
+    el.addEventListener('click', ()=>onCardClick(i));
+    wrap.appendChild(el);
+  });
+  updatePhase();
+}
+
+function cardInner(c){
+  let typeLabel='', ic='', name='', desc='', tag='';
+  if(c.type==='resource'){
+    const r = RESOURCES[c.res];
+    typeLabel='🌿 자원'; ic=r.icon; name=r.name+' +'+c.amount; desc=r.use; tag='재료 획득';
+  } else if(c.type==='crisis'){
+    const cr = CRISES[c.crisis]; const t = TOOLS[cr.tool];
+    typeLabel='⚡ 위기'; ic=cr.icon; name=cr.name; desc='필요 도구: '+t.icon+' '+t.name;
+    tag = S.tools[cr.tool] ? '✅ 막을 수 있음' : '⚠️ 도구 없음!';
+  } else if(c.type==='build'){
+    typeLabel='🔨 작업'; ic='🔨'; name='제작 / 건조'; desc='도구 또는 탈출선 부품을 만든다'; tag='재료 필요 · 선택';
+  } else if(c.type==='encounter'){
+    typeLabel='🎲 상황'; ic=c.enc.icon; name=c.enc.name; desc=c.enc.risk; tag='도전? 포기?';
+  }
+  return `<div class="shine"></div><div class="ctype">${typeLabel}</div><div class="cic">${ic}</div>
+    <div class="cname">${name}</div><div class="cdesc">${desc}</div><div class="ctag">${tag}</div>`;
+}
+
+function updatePhase(){
+  const left = S.today.filter(c=>!c.done).length;
+  $('phasePill').textContent = '처리할 카드: ' + left;
+  if(left===0){
+    $('nextBtn').classList.add('show');
+    $('coopHint').innerHTML = '오늘 카드를 모두 처리했어요! <b>다음 날로</b> 넘어가면 밤이 지나며 식량·물을 소비해요.';
+  } else $('nextBtn').classList.remove('show');
+}
+
+/* =========================================================================
+   ▣ 카드 처리
+   ========================================================================= */
+function onCardClick(i){
+  const c = S.today[i];
+  if(!c || c.done || S.over) return;
+  if(c.type==='resource')       handleResource(i);
+  else if(c.type==='crisis')    handleCrisis(i);
+  else if(c.type==='build')     handleBuild(i);
+  else if(c.type==='encounter') handleEncounter(i);
+}
+function finishCard(i){
+  S.today[i].done = true;
+  const el = $(S.today[i].id); if(el) el.classList.add('done');
+  updatePhase(); checkEnd();
+}
+
+// 🌿 자원
+function handleResource(i){
+  const c = S.today[i];
+  S.res[c.res] += c.amount;
+  SFX.res();
+  burst(centerOf($('res_'+c.res)), RESOURCES[c.res].icon, 8, '#2fa56f');
+  floatText($('res_'+c.res), '+'+c.amount+' '+RESOURCES[c.res].icon, '#1f7a52');
+  refreshRes(c.res);
+  log(`${RESOURCES[c.res].icon} ${RESOURCES[c.res].name}을(를) ${c.amount}개 모았다.`, 'good');
+  finishCard(i);
+}
+
+// ⚡ 위기
+function handleCrisis(i){
+  const c = S.today[i]; const cr = CRISES[c.crisis]; const tool = TOOLS[cr.tool];
+  if(S.tools[cr.tool]){
+    SFX.block();
+    burst(centerOf($('tool_'+cr.tool)), tool.icon, 10, '#0fb8ad');
+    floatText($(S.today[i].id), '막아냄! '+tool.icon, '#0fb8ad');
+    log(`${cr.icon} ${cr.name}! → ${tool.icon} ${tool.name}(으)로 막았다! 안전!`, 'good');
+    S.blocked++; finishCard(i); return;
+  }
+  const totalRes = totalResources();
+  openModal({
+    icon: cr.icon, title: cr.name + ' 발생!',
+    body: `막을 도구 <b>${tool.icon} ${tool.name}</b>이(가) 없어요. 어떻게 대응할까요?`,
+    choices: [
+      { label:'임시 대응', side:'자원 -'+CRISIS_TEMP, icon:'🪢', sub:'아무 자원이나 급히 써서 위기를 넘긴다',
+        disabled: totalRes < CRISIS_TEMP,
+        onPick:()=>{ spendAny(CRISIS_TEMP); SFX.block(); floatText($(S.today[i].id),'임시 대응!','#a86a00');
+          log(`${cr.icon} ${cr.name}! → 자원 ${CRISIS_TEMP}개로 급히 막았다. 휴…`, 'warn'); closeModal(); finishCard(i); } },
+      { label:'위험 감수', side:'💀 +1', icon:'💀', danger:true,
+        sub: totalRes<CRISIS_TEMP ? '대응할 자원이 하나도 없다…' : '자원을 아끼고 위험을 받는다',
+        onPick:()=>{ addSkull(`${cr.icon} ${cr.name}을(를) 막지 못했다!`); closeModal(); finishCard(i); } }
+    ]
+  });
+}
+
+// 🔨 작업 (도구 또는 부품)
+function handleBuild(i){
+  const choices = [];
+  // 도구 4종
+  Object.keys(TOOLS).forEach(k=>{
+    const t = TOOLS[k]; const afford = canPay(t.cost);
+    choices.push({
+      label:t.name, side: S.tools[k] ? '보유 중' : costLabel(t.cost), icon:t.icon,
+      sub: t.tech + ' · ' + CRISES[t.blocks].icon+' '+CRISES[t.blocks].name+' 방어',
+      disabled: S.tools[k] || !afford,
+      onPick:()=>{
+        pay(t.cost); S.tools[k]=true; SFX.craft();
+        burst(centerOf($('tool_'+k)), '✨', 14, '#4a7ec2');
+        floatText($('tool_'+k), t.icon+' 완성!', '#2b4f8c');
+        log(`🔨 ${t.icon} ${t.name} 제작! (${t.tech}) — ${t.line}`, 'good');
+        S.builtTools++; renderHUD(); closeModal(); finishCard(i);
+      }
+    });
+  });
+  // 부품
+  const partAfford = canPay(PART_COST);
+  choices.push({
+    label:'탈출선 부품', side: costLabel(PART_COST), icon:'🚢',
+    sub:`탈출까지 ${S.cfg.partGoal-S.parts}개 남음 — 한 걸음 더!`,
+    disabled: !partAfford,
+    onPick:()=>{ pay(PART_COST); gainPart(); closeModal(); finishCard(i); }
+  });
+  choices.push({ label:'안 만들기', side:'건너뛰기', icon:'⏭️', sub:'자원을 아끼고 넘어간다',
+    onPick:()=>{ SFX.click(); log('🔨 이번 작업은 넘겼다.', ''); closeModal(); finishCard(i); } });
+
+  openModal({
+    icon:'🔨', title:'제작 / 건조',
+    body:`무엇을 만들까요? 각 항목마다 <b>필요한 자원 종류</b>가 달라요!<br>현재: 🪵${S.res.wood} 🪨${S.res.stone} ⚙️${S.res.metal} 🍖${S.res.food} 💧${S.res.water}`,
+    choices
+  });
+}
+
+// 🎲 랜덤 인카운터
+function handleEncounter(i){
+  const enc = S.today[i].enc;
+  openModal({
+    icon: enc.icon, title: enc.name,
+    body: `${enc.desc}<br><b style="color:#6a3fb0">${enc.risk}</b>`,
+    choices: [
+      { label:'도전한다!', side:'결과는?', icon:'🎲', go:true, sub:'행운일까, 재앙일까? 운을 시험한다',
+        onPick:()=>{ resolveEncounter(i, enc); } },
+      { label:'포기한다', side:'안전', icon:'🚷', sub:'위험을 피하고 그냥 지나간다',
+        onPick:()=>{ SFX.click(); log(`${enc.icon} ${enc.name} — 신중하게 지나쳤다.`, ''); closeModal(); finishCard(i); } }
+    ]
+  });
+}
+function resolveEncounter(i, enc){
+  S.encChallenged++;
+  SFX.dice();
+  const out = pickOutcome(enc.outcomes);
+  // 잠깐의 긴장감 후 결과 공개
+  setModalRolling(enc);
+  setTimeout(()=>{
+    const summary = applyEffect(out.eff);
+    out.good ? SFX.good() : (out.eff.skull ? SFX.skull() : SFX.hit());
+    if(out.good){ burst({x:innerWidth/2,y:innerHeight/2}, '✨', 16, '#9a6cd6'); }
+    else { shakeScreen(); }
+    log(`${enc.icon} ${enc.name}: ${out.text}${summary?(' ('+summary+')'):''}`, out.good?'good':'bad');
+    showOutcomeResult(out, ()=>{ closeModal(); renderHUD(); finishCard(i); });
+  }, 700);
+}
+
+/* =========================================================================
+   ▣ 효과 적용 (인카운터 결과)
+   ========================================================================= */
+function applyEffect(eff){
+  const parts = [];
+  if(eff.res){
+    for(const k in eff.res){
+      const v = eff.res[k];
+      if(v>=0){ S.res[k]+=v; parts.push('+'+v+RESOURCES[k].icon); }
+      else { const before=S.res[k]; S.res[k]=Math.max(0,S.res[k]+v); parts.push('-'+(before-S.res[k])+RESOURCES[k].icon); }
+      refreshRes(k);
+    }
+  }
+  if(eff.loseAny){ const lost = spendAny(eff.loseAny); if(lost>0) parts.push('자원 -'+lost); }
+  if(eff.tool){
+    let tk = eff.tool;
+    if(tk==='random'){ const miss = Object.keys(TOOLS).filter(k=>!S.tools[k]); tk = miss.length? miss[Math.floor(Math.random()*miss.length)] : null; }
+    if(tk && !S.tools[tk]){ S.tools[tk]=true; S.builtTools++; parts.push(TOOLS[tk].icon+' 획득'); }
+    else if(tk && S.tools[tk]){ /* 이미 보유 */ }
+  }
+  if(eff.part){ for(let n=0;n<eff.part;n++) gainPart(true); parts.push('🚢+'+eff.part); }
+  if(eff.skull){ for(let n=0;n<eff.skull;n++) S.skulls++; renderHUD(); parts.push('💀+'+eff.skull); checkEnd(); }
+  return parts.join(', ');
+}
+
+/* =========================================================================
+   ▣ 자원 / 위험 / 부품 헬퍼
+   ========================================================================= */
+function totalResources(){ return Object.values(S.res).reduce((a,b)=>a+b,0); }
+function refreshRes(k){ const el=$('resnum_'+k); if(el){ el.textContent=S.res[k]; bump(el);
+  const chip=$('res_'+k); if(chip){ const low=(k==='food'||k==='water')&&S.res[k]<=1; chip.classList.toggle('low',low); } } }
+function canPay(cost){ for(const k in cost) if(S.res[k]<cost[k]) return false; return true; }
+function pay(cost){ for(const k in cost){ S.res[k]-=cost[k]; refreshRes(k); } }
+// 종류 무관 n개 소비(많은 것부터). 실제 소비량 반환.
+function spendAny(n){
+  let spent=0; const order=Object.keys(S.res).sort((a,b)=>S.res[b]-S.res[a]);
+  for(const k of order){ while(S.res[k]>0 && n>0){ S.res[k]--; n--; spent++; } refreshRes(k); }
+  return spent;
+}
+function gainPart(silent){
+  S.parts++; SFX.part();
+  const seg = $('seg_'+(S.parts-1)); if(seg) seg.classList.add('fill','pop');
+  burst(centerOf($('partsTrack')), '🚢', 16, '#7a5cc2');
+  floatText($('partsTrack'), '부품 +1 🚢', '#4a2f8c');
+  bump($('partLabel')); $('partLabel').textContent = `${S.parts} / ${S.cfg.partGoal}`;
+  if(!silent) log(`🚢 탈출선 부품 완성! (${S.parts}/${S.cfg.partGoal})`, 'good');
+  checkEnd();
+}
+function addSkull(reason){
+  S.skulls++; SFX.skull(); shakeScreen();
+  $('vignette').classList.remove('flash-red'); void $('vignette').offsetWidth; $('vignette').classList.add('flash-red');
+  if(reason) log(`${reason} 💀 위험 +1 (${S.skulls}/${S.cfg.skullMax})`, 'bad');
+  bump($('skullLabel')); renderHUD(); checkEnd();
+}
+
+/* =========================================================================
+   ▣ 하루 마감(밤 소모) / 승패 판정
+   ========================================================================= */
+function nextDay(){
+  if(S.over) return;
+  if(S.today.some(c=>!c.done)) return;
+
+  // 밤 소모(업키프): 식량·물
+  let starved=false;
+  if(S.res.food >= UPKEEP.food){ S.res.food-=UPKEEP.food; refreshRes('food'); log(`🌙 밤이 지났다. 🍖식량 ${UPKEEP.food} 소비.`, ''); }
+  else { addSkull('🍖 식량이 떨어져 굶주렸다!'); starved=true; }
+  if(!S.tools.purifier){
+    if(S.res.water >= UPKEEP.water){ S.res.water-=UPKEEP.water; refreshRes('water'); log(`💧 물 ${UPKEEP.water} 소비.`, ''); }
+    else { addSkull('💧 마실 물이 없어 갈증에 시달렸다!'); }
+  } else { log('💧 정수기가 깨끗한 물을 공급했다.', 'good'); }
+  if(S.over) return; // 업키프로 패배 가능
+
+  S.day++;
+  if(S.day > S.cfg.days){ endGame(S.parts >= S.cfg.partGoal); return; }
+  SFX.day(); drawToday(); renderAll();
+  $('coopHint').innerHTML = '어떤 순서로 처리할까요? 모둠이 의논해 카드를 골라 누르세요!';
+  log(`🌙 ${S.day}일차 밤. 새 카드 4장이 펼쳐졌다.`, '');
+}
+
+function checkEnd(){
+  if(S.over) return;
+  if(S.parts >= S.cfg.partGoal){ endGame(true); return; }
+  if(S.skulls >= S.cfg.skullMax){ endGame(false); return; }
+}
+
+function endGame(win){
+  if(S.over) return;
+  S.over = true; closeModal();
+  setTimeout(()=>{
+    show('resultScreen');
+    const emoji=$('resultEmoji'), title=$('resultTitle'), msg=$('resultMsg');
+    title.className='result-title '+(win?'win':'lose');
+    if(win){
+      emoji.textContent='🚢'; title.textContent='탈출 성공!';
+      msg.innerHTML=`${Math.min(S.day,S.cfg.days)}일째, 모둠이 힘을 모아 <b>탈출선 부품 ${S.cfg.partGoal}개</b>를 완성했어요!<br>거센 파도를 넘어 무인도를 빠져나갑니다. 협력의 승리예요! 🎉`;
+      SFX.win(); confettiStorm();
+    } else {
+      const byStarve = S.skulls>=S.cfg.skullMax;
+      emoji.textContent = byStarve ? '💀' : '⏳'; title.textContent='탈출 실패…';
+      msg.innerHTML = byStarve
+        ? `위험(💀)이 <b>${S.cfg.skullMax}개</b>까지 쌓여 모두 무인도에 갇혔어요…<br>식량·물 관리와 도구 제작을 더 일찍 챙겨봐요!`
+        : `<b>${S.cfg.days}일</b>이 지났지만 부품이 ${S.parts}/${S.cfg.partGoal}개에 그쳤어요…<br>위기를 빨리 막고 자원을 부품에 집중해 봐요. 다시 도전!`;
+      SFX.lose();
+    }
+    $('resultStats').innerHTML = `
+      <div class="rstat"><div class="rv">${S.parts}/${S.cfg.partGoal}</div><div class="rl">🚢 부품</div></div>
+      <div class="rstat"><div class="rv">${S.skulls}/${S.cfg.skullMax}</div><div class="rl">💀 위험</div></div>
+      <div class="rstat"><div class="rv">${S.builtTools}</div><div class="rl">🔨 도구</div></div>
+      <div class="rstat"><div class="rv">${S.blocked}</div><div class="rl">🛡️ 막은 위기</div></div>
+      <div class="rstat"><div class="rv">${S.encChallenged}</div><div class="rl">🎲 도전</div></div>`;
+    $('lessonBox').innerHTML = `💡 <b>오늘의 정리</b><br>여러분이 만든 무기·대피소·약초·정수기는 모두 인류가 발전시켜온 <b>기술</b>이에요. 정수기로 물을, 약초로 질병을 해결했듯 기술은 <b>함께 살아남기 위한 도구</b>랍니다. 무엇보다 혼자가 아니라 <b>협력</b>했기에 가능했어요!`;
+  }, win?550:650);
+}
+
+/* =========================================================================
+   ▣ 이펙트
+   ========================================================================= */
+function centerOf(el){ if(!el) return {x:innerWidth/2,y:innerHeight/2}; const r=el.getBoundingClientRect(); return {x:r.left+r.width/2, y:r.top+r.height/2}; }
+function bump(el){ if(!el) return; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+function shakeScreen(){ const g=$('gameScreen'); g.classList.remove('shake'); void g.offsetWidth; g.classList.add('shake'); }
+function floatText(anchor, text, color){
+  const p=centerOf(anchor); const d=document.createElement('div');
+  d.className='float-txt'; d.textContent=text; d.style.color=color||'#fff';
+  d.style.left=p.x+'px'; d.style.top=(p.y-10)+'px'; document.body.appendChild(d);
+  setTimeout(()=>d.remove(),1000);
+}
+function burst(pos, glyph, count, color){
+  for(let i=0;i<count;i++){
+    const p=document.createElement('div'); const useGlyph=Math.random()<0.5 && glyph; p.className='particle';
+    if(useGlyph){ p.textContent=glyph; p.style.fontSize=(12+Math.random()*14)+'px'; }
+    else{ const s=6+Math.random()*8; p.style.width=s+'px'; p.style.height=s+'px'; p.style.background=color||'#fff'; }
+    p.style.left=pos.x+'px'; p.style.top=pos.y+'px'; document.body.appendChild(p);
+    const ang=Math.random()*Math.PI*2, dist=40+Math.random()*90;
+    const dx=Math.cos(ang)*dist, dy=Math.sin(ang)*dist-30, dur=600+Math.random()*500;
+    p.animate([{transform:'translate(0,0) scale(1)',opacity:1},{transform:`translate(${dx}px,${dy}px) scale(.3)`,opacity:0}],{duration:dur,easing:'cubic-bezier(.2,.7,.3,1)'});
+    setTimeout(()=>p.remove(),dur);
+  }
+}
+function confettiStorm(){
+  const colors=['#ffce4d','#0fb8ad','#1f7a52','#e23c4e','#4a7ec2','#7a5cc2','#fff'];
+  for(let i=0;i<120;i++){
+    const c=document.createElement('div'); c.className='particle';
+    const s=6+Math.random()*8; c.style.width=s+'px'; c.style.height=(s*1.6)+'px'; c.style.borderRadius='2px';
+    c.style.background=colors[Math.floor(Math.random()*colors.length)];
+    c.style.left=(Math.random()*innerWidth)+'px'; c.style.top='-20px'; document.body.appendChild(c);
+    const dur=2200+Math.random()*1800;
+    c.animate([{transform:`translateY(0) rotate(0deg)`,opacity:1},{transform:`translateY(${innerHeight+60}px) translateX(${(Math.random()-0.5)*200}px) rotate(${720+Math.random()*720}deg)`,opacity:.9}],{duration:dur,easing:'cubic-bezier(.3,.5,.5,1)'});
+    setTimeout(()=>c.remove(),dur);
+  }
+}
+
+/* =========================================================================
+   ▣ 로그
+   ========================================================================= */
+function log(text, cls){
+  const el=document.createElement('div'); el.className='entry'+(cls?(' '+cls):''); el.textContent=text;
+  const box=$('log'); box.appendChild(el); box.scrollTop=box.scrollHeight;
+  while(box.children.length>50) box.removeChild(box.firstChild);
+}
+
+/* =========================================================================
+   ▣ 모달
+   ========================================================================= */
+function ensureModal(){
+  let bg=$('modalBg');
+  if(!bg){ bg=document.createElement('div'); bg.id='modalBg'; bg.className='modal-bg';
+    bg.innerHTML=`<div class="modal"><div class="mic" id="mIc"></div><h3 id="mTitle"></h3><p id="mBody"></p><div class="choices" id="mChoices"></div></div>`;
+    document.body.appendChild(bg); }
+  return bg;
+}
+function openModal({icon,title,body,choices}){
+  const bg=ensureModal();
+  $('mIc').textContent=icon; $('mTitle').textContent=title; $('mBody').innerHTML=body;
+  const cc=$('mChoices'); cc.innerHTML='';
+  choices.forEach(ch=>{
+    const b=document.createElement('button');
+    b.className='choice'+(ch.danger?' danger':'')+(ch.go?' go':'');
+    b.disabled=!!ch.disabled;
+    b.innerHTML=`<span class="lic">${ch.icon}</span><span class="ltxt">${ch.label}<small>${ch.sub||''}</small></span><span class="cside">${ch.side||''}</span>`;
+    if(!ch.disabled) b.addEventListener('click',()=>{ SFX.click(); ch.onPick(); });
+    cc.appendChild(b);
+  });
+  bg.classList.add('show');
+}
+function setModalRolling(enc){
+  $('mIc').textContent='🎲'; $('mTitle').textContent='운명의 주사위…'; $('mBody').innerHTML=`${enc.icon} <b>${enc.name}</b>에 도전하는 중…`;
+  $('mChoices').innerHTML='';
+  $('mIc').classList.add('bump');
+}
+function showOutcomeResult(out, onClose){
+  $('mIc').classList.remove('bump'); $('mIc').textContent = out.good ? '🎉' : '💥';
+  $('mTitle').textContent = out.good ? '행운!' : '재앙…';
+  $('mTitle').style.color = out.good ? 'var(--jungle-deep)' : 'var(--danger-deep)';
+  $('mBody').innerHTML = out.text;
+  const cc=$('mChoices'); cc.innerHTML='';
+  const b=document.createElement('button'); b.className='choice'; b.style.justifyContent='center';
+  b.innerHTML=`<span class="ltxt" style="text-align:center">확인</span>`;
+  b.addEventListener('click',()=>{ SFX.click(); $('mTitle').style.color=''; onClose(); });
+  cc.appendChild(b);
+}
+function closeModal(){ const bg=$('modalBg'); if(bg) bg.classList.remove('show'); }
+
+/* =========================================================================
+   ▣ 시작 / 재시작
+   ========================================================================= */
+function startGame(){
+  if(AC && AC.state==='suspended') AC.resume();
+  S = freshState(selectedDiff);
+  S.pile = buildPile(); drawToday();
+  $('log').innerHTML=''; show('gameScreen'); renderAll();
+  log(`🛬 비행기가 추락했다… 4명이 무인도에 표류했다! (난이도: ${S.cfg.label})`, 'warn');
+  log(`🌙 1일차 밤. 카드 4장이 펼쳐졌다. 모둠이 의논해 처리하자!`, '');
+}
+
+/* =========================================================================
+   ▣ 이벤트 바인딩
+   ========================================================================= */
+document.querySelectorAll('.diff-btn').forEach(b=>{
+  b.addEventListener('click', ()=>{ document.querySelectorAll('.diff-btn').forEach(x=>x.classList.remove('sel')); b.classList.add('sel'); selectedDiff=b.dataset.diff; SFX.click(); });
+});
+$('startBtn').addEventListener('click', ()=>{ audio(); SFX.day(); startGame(); });
+$('retryBtn').addEventListener('click', ()=>{ SFX.click(); show('startScreen'); });
+$('nextBtn').addEventListener('click', ()=>{ nextDay(); });
+
+document.addEventListener('keydown', e=>{
+  if($('gameScreen').classList.contains('active') && S && !S.over){
+    if(['1','2','3','4'].includes(e.key)) onCardClick(parseInt(e.key)-1);
+    if(e.key==='Enter' && $('nextBtn').classList.contains('show')) nextDay();
+  }
+});
+</script>
+</body>
+</html>
